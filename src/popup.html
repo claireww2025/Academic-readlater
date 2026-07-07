@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="styles.css">
+  <title>Academic Reading Block</title>
+</head>
+<body class="popup-body">
+  <header class="popup-header">
+    <div class="popup-title">
+      <span class="popup-icon">📚</span>
+      <h1>Academic Reading Block</h1>
+    </div>
+    <div class="connection-dots">
+      <span class="status-dot" id="zotero-dot" title="Zotero"></span>
+      <span class="status-dot" id="calendar-dot" title="Google Calendar"></span>
+    </div>
+  </header>
+
+  <main class="popup-content">
+    <!-- Stats -->
+    <div class="stats-row" id="stats-row">
+      <div class="stat-card">
+        <span class="stat-number" id="stat-queued">-</span>
+        <span class="stat-label">Queued</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number" id="stat-scheduled">-</span>
+        <span class="stat-label">Scheduled</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number" id="stat-read">-</span>
+        <span class="stat-label">Read</span>
+      </div>
+    </div>
+
+    <!-- Today's Block -->
+    <div class="card" id="today-block">
+      <div class="card-header">
+        <h3>📅 Today's Block</h3>
+      </div>
+      <div class="card-body" id="today-block-content">
+        <div class="empty-state empty-state-sm">No reading block today</div>
+      </div>
+    </div>
+
+    <!-- Next Block -->
+    <div class="card" id="next-block">
+      <div class="card-header">
+        <h3>⏭️ Next Block</h3>
+      </div>
+      <div class="card-body" id="next-block-content">
+        <div class="empty-state empty-state-sm">No upcoming blocks</div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="popup-footer">
+    <button class="btn btn-primary btn-sm" id="btn-dashboard">Open Dashboard</button>
+    <button class="btn btn-secondary btn-sm" id="btn-sync">Sync Zotero</button>
+    <button class="btn btn-secondary btn-sm" id="btn-generate">Generate Blocks</button>
+  </footer>
+
+  <div id="toast-container"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

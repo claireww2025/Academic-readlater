@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scheduler Tests — Academic Reading Block</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f8f9fb;
+      color: #1a1d23;
+      padding: 32px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 24px; margin-bottom: 8px; }
+    .subtitle { color: #4a5068; margin-bottom: 24px; font-size: 14px; }
+    .test-suite {
+      background: #fff;
+      border: 1px solid #e2e5ed;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .suite-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e2e5ed;
+    }
+    .test-result {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      font-size: 14px;
+      border-bottom: 1px solid #f1f3f5;
+    }
+    .test-result:last-child { border-bottom: none; }
+    .test-pass { color: #16a34a; }
+    .test-fail { color: #dc2626; }
+    .test-icon { font-size: 16px; flex-shrink: 0; }
+    .test-name { flex-grow: 1; }
+    .test-detail { color: #8b92a8; font-size: 12px; }
+    .summary {
+      margin-top: 24px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .summary-pass { background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0; }
+    .summary-fail { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+    .error-detail {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #dc2626;
+      font-weight: 400;
+      font-family: monospace;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>📚 Academic Reading Block — Scheduler Tests</h1>
+  <p class="subtitle">Browser-runnable tests for the scheduling algorithm</p>
+  <div id="results"></div>
+  <div id="summary"></div>
+
+  <script type="module">
+    // =========================================================
+    // Import the scheduler module
+    // =========================================================
+    // We import from the source directly. Since this is a test
+    // page opened in a browser, we need the scheduler to not
+    // depend on chrome.* APIs (it doesn't — it's pure logic).
+    import {
+      generateSchedule,
+      formatTimeEnd,
+      getBlocksForDate,
+      getTodayBlock,
+      getNextBlock,
+      getStats,
+      getBlocksForWeek
+    } from '../src/lib/scheduler.js';
+
+    // =========================================================
+    // Test Framework
+    // =========================================================
+    let totalTests = 0;
+    let passedTests = 0;
+    let failedTests = 0;
+    const suites = [];
+    let currentSuite = null;
+
+    function suite(name) {
+      currentSuite = { name, tests: [] };
+      suites.push(currentSuite);
+    }
+
+    function test(name, fn) {
+      totalTests++;
+      try {
+        fn();
+        passedTests++;
+        currentSuite.tests.push({ name, passed: true });
+      } catch (err) {
+        failedTests++;
+        currentSuite.tests.push({ name, passed: false, error: err.message });
+      }
+    }
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message || 'Assertion failed');
+    }
+
+    function assertEqual(actual, expected, message) {
+      if (actual !== expected) {
+        throw new Error(
+          (message || 'assertEqual') +
+          `: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
+        );
+      }
+    }
+
+    function assertDeepEqual(actual, expected, message) {
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+        throw new Error(
+          (message || 'assertDeepEqual') +
+          `:\n  expected: ${JSON.stringify(expected)}\n  actual:   ${JSON.stringify(actual)}`
+        );
+      }
+    }
+
+    // =========================================================
+    // Mock Data
+    // =========================================================
+    function makeItem(key, title, opts = {}) {
+      return {
+        itemKey: key,
+        title: title,
+        creators: opts.creators || [{ firstName: 'Test', lastName: 'Author', creatorType: 'author' }],
+        year: opts.year || '2024',
+        date: opts.date || '2024-01-15',
+        abstractNote: opts.abstractNote || '',
+        DOI: opts.DOI || '',
+        url: opts.url || '',
+        tags: opts.tags || [],
+        dateAdded: opts.dateAdded || '2024-06-01T00:00:00Z',
+        version: opts.version || 1
+      };
+    }
+
+    const defaultPrefs = {
+      readingDays: [1, 2, 3, 4, 5], // Mon-Fri
+      startTime: '14:00',
+      endTime: '18:00',
+      blockDurationMinutes: 45,
+      papersPerBlock: 2,
+      readingMode: 'standard',
+      maxBlocksPerWeek: 3
+    };
+
+    // =========================================================
+    // Test Suites
+    // =========================================================
+
+    // --- Suite: Item Grouping ---
+    suite('Item Grouping');
+
+    test('groups items into blocks of papersPerBlock', () => {
+      const items = [
+        makeItem('A', 'Paper A'),
+        makeItem('B', 'Paper B'),
+        makeItem('C', 'Paper C'),
+        makeItem('D', 'Paper D'),
+        makeItem('E', 'Paper E'),
+      ];
+      const statuses = {};
+      const blocks = generateSchedule(items, { ...defaultPrefs, papersPerBlock: 2 }, statuses);
+      // 5 items / 2 per block = 3 blocks (last block has 1 item)
+      assertEqual(blocks.length, 3, 'should create 3 blocks');
+      assertEqual(blocks[0].papers.length, 2, 'first block has 2 papers');
+      assertEqual(blocks[1].papers.length, 2, 'second block has 2 papers');
+      assertEqual(blocks[2].papers.length, 1, 'third block has 1 paper');
+    });
+
+    test('groups items with papersPerBlock=3', () => {
+      const items = Array.from({ length: 7 }, (_, i) => makeItem(`K${i}`, `Paper ${i}`));
+      const blocks = generateSchedule(items, { ...defaultPrefs, papersPerBlock: 3 }, {});
+      assertEqual(blocks.length, 3, 'should create 3 blocks for 7 items with 3/block');
+      assertEqual(blocks[0].papers.length, 3, 'first block has 3 papers');
+      assertEqual(blocks[2].papers.length, 1, 'last block has 1 paper');
+    });
+
+    test('single item creates single block', () => {
+      const items = [makeItem('Z', 'Solo Paper')];
+      const blocks = generateSchedule(items, defaultPrefs, {});
+      assertEqual(blocks.length, 1, 'should create 1 block');
+      assertEqual(blocks[0].papers.length, 1, 'block has 1 paper');
+    });
+
+    test('empty items returns empty blocks', () => {
+      const blocks = generateSchedule([], defaultPrefs, {});
+      assertEqual(blocks.length, 0, 'should return empty array');
+    });
+
+    // --- Suite: Status Filtering ---
+    suite('Status Filtering');
+
+    test('excludes items with status "read"', () => {
+      const items = [
+        makeItem('A', 'Paper A'),
+        makeItem('B', 'Paper B'),
+        makeItem('C', 'Paper C'),
+      ];
+      const statuses = { A: 'read', B: 'unread', C: 'unread' };
+      const blocks = generateSchedule(items, { ...defaultPrefs, papersPerBlock: 3 }, statuses);
+      assertEqual(blocks.length, 1, 'should create 1 block');
+      assertEqual(blocks[0].papers.length, 2, 'should have 2 papers (excluding read)');
+      assert(!blocks[0].papers.some(p => p.itemKey === 'A'), 'should not include read paper A');
+    });
+
+    test('excludes items with status "skimmed"', () => {
+      const items = [
+        makeItem('A', 'Paper A'),
+        makeItem('B', 'Paper B'),
+      ];
+      const statuses = { A: 'skimmed', B: 'unread' };
+      const blocks = generateSchedule(items, { ...defaultPrefs, papersPerBlock: 2 }, statuses);
+      assertEqual(blocks.length, 1, 'should create 1 block');
+      assertEqual(blocks[0].papers.length, 1, 'should have 1 paper');
+      assertEqual(blocks[0].papers[0].itemKey, 'B', 'should only include Paper B');
+    });
+
+    test('includes items with status "postponed"', () => {
+      const items = [makeItem('A', 'Postponed Paper')];
+      const statuses = { A: 'postponed' };
+      const blocks = generateSchedule(items, defaultPrefs, statuses);
+      assertEqual(blocks.length, 1, 'should schedule postponed items');
+    });
+
+    test('includes items with status "important"', () => {
+      const items = [makeItem('A', 'Important Paper')];
+      const statuses = { A: 'important' };
+      const blocks = generateSchedule(items, defaultPrefs, statuses);
+      assertEqual(blocks.length, 1, 'should schedule important items');
+    });
+
+    test('all items read returns empty blocks', () => {
+      const items = [
+        makeItem('A', 'Paper A'),
+        makeItem('B', 'Paper B'),
+      ];
+      const statuses = { A: 'read', B: 'skimmed' };
+      const blocks = generateSchedule(items, defaultPrefs, statuses);
+      assertEqual(blocks.length, 0, 'should return empty when all read/skimmed');
+    });
+
+    // --- Suite: Priority Ordering ---
+    suite('Priority Ordering');
+
+    test('prioritizes important items first', () => {
+      const items = [
+        makeItem('A', 'Regular', { dateAdded: '2024-01-01T00:00:00Z' }),
+        makeItem('B', 'Important', { dateAdded: '2024-06-01T00:00:00Z' }),
+        makeItem('C', 'Regular2', { dateAdded: '2024-02-01T00:00:00Z' }),
+      ];
+      const statuses = { A: 'unread', B: 'important', C: 'unread' };
+      const blocks = generateSchedule(items, { ...defaultPrefs, papersPerBlock: 1 }, statuses);
+      assertEqual(blocks[0].papers[0].itemKey, 'B', 'important item should be first');
+    });
+
+    // --- Suite: Day Assignment ---
+    suite('Day Assignment');
+
+    test('only assigns to readingDays', () => {
+      const items = Array.from({ length: 5 }, (_, i) => makeItem(`P${i}`, `Paper ${i}`));
+      const prefs = { ...defaultPrefs, readingDays: [1, 3, 5], papersPerBlock: 1 }; // Mon, Wed, Fri
+      const blocks = generateSchedule(items, prefs, {});
+
+      blocks.forEach(block => {
+        const date = new Date(block.date + 'T12:00:00');
+        const dayOfWeek = date.getDay();
+        assert(
+          prefs.readingDays.includes(dayOfWeek),
+          `Block on ${block.date} is day ${dayOfWeek}, not in readingDays [1,3,5]`
+        );
+      });
+    });
+
+    test('never schedules today', () => {
+      const items = [makeItem('A', 'Paper A')];
+      const blocks = generateSchedule(items, defaultPrefs, {});
+      const today = new Date().toISOString().split('T')[0];
+      blocks.forEach(block => {
+        assert(block.date > today, `Block date ${block.date} should be after today ${today}`);
+      });
+    });
+
+    test('maximum one block per day', () => {
+      const items = Array.from({ length: 10 }, (_, i) => makeItem(`P${i}`, `Paper ${i}`));
+      const prefs = { ...defaultPrefs, papersPerBlock: 1, maxBlocksPerWeek: 10 };
+      const blocks = generateSchedule(items, prefs, {});
+      const dates = blocks.map(b => b.date);
+      const uniqueDates = new Set(dates);
+      assertEqual(dates.length, uniqueDates.size, 'each block should be on a unique date');
+    });
+
+    // --- Suite: maxBlocksPerWeek ---
+    suite('Max Blocks Per Week');
+
+    test('respects maxBlocksPerWeek', () => {
+      const items = Array.from({ length: 20 }, (_, i) => makeItem(`P${i}`, `Paper ${i}`));
+      const prefs = { ...defaultPrefs, papersPerBlock: 1, maxBlocksPerWeek: 2 };
+      const blocks = generateSchedule(items, prefs, {});
+
+      // Group blocks by ISO week
+      const weekCounts = {};
+      blocks.forEach(block => {
+        const d = new Date(block.date + 'T12:00:00');
+        // Get ISO week number
+        const jan1 = new Date(d.getFullYear(), 0, 1);
+        const weekNum = Math.ceil(((d - jan1) / 86400000 + jan1.getDay() + 1) / 7);
+        const weekKey = `${d.getFullYear()}-W${weekNum}`;
+        weekCounts[weekKey] = (weekCounts[weekKey] || 0) + 1;
+      });
+
+      for (const [week, count] of Object.entries(weekCounts)) {
+        assert(
+          count <= 2,
+          `Week ${week} has ${count} blocks, max should be 2`
+        );
+      }
+    });
+
+    // --- Suite: Time Calculation ---
+    suite('Time Calculation');
+
+    test('formatTimeEnd calculates end time correctly', () => {
+      assertEqual(formatTimeEnd('14:00', 45), '14:45', '14:00 + 45 min');
+      assertEqual(formatTimeEnd('14:00', 60), '15:00', '14:00 + 60 min');
+      assertEqual(formatTimeEnd('23:30', 45), '00:15', '23:30 + 45 min wraps midnight');
+      assertEqual(formatTimeEnd('09:00', 30), '09:30', '09:00 + 30 min');
+      assertEqual(formatTimeEnd('14:15', 90), '15:45', '14:15 + 90 min');
+    });
+
+    test('blocks have correct start and end times', () => {
+      const items = [makeItem('A', 'Paper A')];
+      const prefs = { ...defaultPrefs, startTime: '10:00', blockDurationMinutes: 60 };
+      const blocks = generateSchedule(items, prefs, {});
+      assertEqual(blocks[0].startTime, '10:00', 'start time should match preference');
+      assertEqual(blocks[0].endTime, '11:00', 'end time should be start + duration');
+    });
+
+    test('blocks include correct reading mode', () => {
+      const items = [makeItem('A', 'Paper A')];
+      const prefs = { ...defaultPrefs, readingMode: 'deep' };
+      const blocks = generateSchedule(items, prefs, {});
+      assertEqual(blocks[0].readingMode, 'deep', 'should use configured reading mode');
+    });
+
+    // --- Suite: Block Structure ---
+    suite('Block Structure');
+
+    test('blocks have required fields', () => {
+      const items = [makeItem('A', 'Paper A', { DOI: '10.1234/test', url: 'https://example.com' })];
+      const blocks = generateSchedule(items, defaultPrefs, {});
+      const block = blocks[0];
+
+      assert(block.id, 'block should have id');
+      assert(block.date, 'block should have date');
+      assert(block.startTime, 'block should have startTime');
+      assert(block.endTime, 'block should have endTime');
+      assert(block.readingMode, 'block should have readingMode');
+      assert(Array.isArray(block.papers), 'block should have papers array');
+      assertEqual(block.calendarEventId, null, 'calendarEventId should be null');
+      assertEqual(block.calendarEventLink, null, 'calendarEventLink should be null');
+      assert(block.createdAt, 'block should have createdAt');
+    });
+
+    test('paper objects in blocks have required fields', () => {
+      const items = [makeItem('A', 'Test Paper', {
+        DOI: '10.1234/test',
+        url: 'https://example.com',
+        creators: [{ firstName: 'Jane', lastName: 'Doe', creatorType: 'author' }],
+        year: '2024'
+      })];
+      const blocks = generateSchedule(items, defaultPrefs, {});
+      const paper = blocks[0].papers[0];
+
+      assertEqual(paper.itemKey, 'A', 'paper should have itemKey');
+      assertEqual(paper.title, 'Test Paper', 'paper should have title');
+      assertEqual(paper.DOI, '10.1234/test', 'paper should have DOI');
+      assertEqual(paper.url, 'https://example.com', 'paper should have url');
+      assert(Array.isArray(paper.creators), 'paper should have creators array');
+    });
+
+    // --- Suite: Existing Blocks ---
+    suite('Existing Block Handling');
+
+    test('does not reschedule items in existing blocks', () => {
+      const items = [
+        makeItem('A', 'Already Scheduled'),
+        makeItem('B', 'New Paper'),
+      ];
+      const existingBlocks = [{
+        id: 'existing-1',
+        date: '2026-07-10',
+        startTime: '14:00',
+        endTime: '14:45',
+        papers: [{ itemKey: 'A', title: 'Already Scheduled' }]
+      }];
+      const blocks = generateSchedule(items, { ...defaultPrefs, papersPerBlock: 1 }, {}, existingBlocks);
+      const allPaperKeys = blocks.flatMap(b => b.papers.map(p => p.itemKey));
+      assert(!allPaperKeys.includes('A'), 'should not reschedule item A');
+      assert(allPaperKeys.includes('B'), 'should schedule new item B');
+    });
+
+    // --- Suite: Stats ---
+    suite('Statistics');
+
+    test('getStats returns correct counts', () => {
+      const items = [
+        makeItem('A', 'P1'),
+        makeItem('B', 'P2'),
+        makeItem('C', 'P3'),
+        makeItem('D', 'P4'),
+        makeItem('E', 'P5'),
+      ];
+      const statuses = {
+        A: 'read',
+        B: 'skimmed',
+        C: 'scheduled',
+        D: 'important',
+        E: 'unread'
+      };
+      const blocks = [
+        { id: '1', papers: [{ itemKey: 'C' }], calendarEventId: 'evt1' },
+        { id: '2', papers: [{ itemKey: 'D' }], calendarEventId: null },
+      ];
+      const stats = getStats(items, statuses, blocks);
+      assertEqual(stats.total, 5, 'total');
+      assertEqual(stats.read, 1, 'read');
+      assertEqual(stats.skimmed, 1, 'skimmed');
+      assertEqual(stats.scheduled, 1, 'scheduled');
+      assertEqual(stats.important, 1, 'important');
+      assertEqual(stats.unread, 1, 'unread');
+      assertEqual(stats.blocksScheduled, 2, 'blocksScheduled');
+      assertEqual(stats.blocksWithEvents, 1, 'blocksWithEvents');
+    });
+
+    // --- Suite: Helper Functions ---
+    suite('Helper Functions');
+
+    test('getBlocksForDate filters correctly', () => {
+      const blocks = [
+        { id: '1', date: '2026-07-08' },
+        { id: '2', date: '2026-07-09' },
+        { id: '3', date: '2026-07-08' },
+      ];
+      const result = getBlocksForDate(blocks, '2026-07-08');
+      assertEqual(result.length, 2, 'should find 2 blocks for 2026-07-08');
+    });
+
+    // =========================================================
+    // Render Results
+    // =========================================================
+    const resultsEl = document.getElementById('results');
+    const summaryEl = document.getElementById('summary');
+
+    suites.forEach(s => {
+      const suiteEl = document.createElement('div');
+      suiteEl.className = 'test-suite';
+      suiteEl.innerHTML = `<div class="suite-title">${s.name}</div>`;
+
+      s.tests.forEach(t => {
+        const testEl = document.createElement('div');
+        testEl.className = `test-result ${t.passed ? 'test-pass' : 'test-fail'}`;
+        testEl.innerHTML = `
+          <span class="test-icon">${t.passed ? '✅' : '❌'}</span>
+          <span class="test-name">${t.name}</span>
+          ${t.error ? `<div class="error-detail">${t.error}</div>` : ''}
+        `;
+        suiteEl.appendChild(testEl);
+      });
+
+      resultsEl.appendChild(suiteEl);
+    });
+
+    const allPassed = failedTests === 0;
+    summaryEl.className = `summary ${allPassed ? 'summary-pass' : 'summary-fail'}`;
+    summaryEl.textContent = allPassed
+      ? `✅ All ${totalTests} tests passed`
+      : `❌ ${failedTests} of ${totalTests} tests failed`;
+
+    // Also log to console
+    console.log(`\n${'='.repeat(50)}`);
+    console.log(`Scheduler Tests: ${passedTests}/${totalTests} passed`);
+    if (failedTests > 0) console.log(`${failedTests} FAILED`);
+    console.log(`${'='.repeat(50)}\n`);
+  </script>
+</body>
+</html>

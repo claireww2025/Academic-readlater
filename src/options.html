@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles.css">
+  <title>Academic Reading Block — Dashboard</title>
+</head>
+<body>
+  <div class="dashboard">
+    <header class="dashboard-header">
+      <div class="dashboard-title">
+        <span class="dashboard-icon">📚</span>
+        <div>
+          <h1>Academic Reading Block</h1>
+          <p class="subtitle">Plan your academic reading with Zotero &amp; Google Calendar</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="last-sync" id="last-sync"></span>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="connections" role="tab" aria-selected="true">Connections</button>
+      <button class="nav-tab" data-tab="collections" role="tab" aria-selected="false">Collections</button>
+      <button class="nav-tab" data-tab="preferences" role="tab" aria-selected="false">Preferences</button>
+      <button class="nav-tab" data-tab="queue" role="tab" aria-selected="false">Reading Queue</button>
+      <button class="nav-tab" data-tab="calendar" role="tab" aria-selected="false">Calendar Plan</button>
+      <button class="nav-tab" data-tab="privacy" role="tab" aria-selected="false">Privacy</button>
+    </nav>
+
+    <!-- ================================================================
+         Tab: Connections
+         ================================================================ -->
+    <div class="tab-content active" id="tab-connections">
+      <section class="section">
+        <div class="section-header">
+          <h2>Zotero Connection</h2>
+        </div>
+        <div class="card">
+          <div class="connection-row">
+            <div class="connection-info">
+              <span class="status-dot" id="zotero-status-dot"></span>
+              <span id="zotero-status-text">Not connected</span>
+            </div>
+          </div>
+          <div class="input-group">
+            <label for="zotero-user-id">User ID</label>
+            <input type="text" id="zotero-user-id" class="input" placeholder="Your Zotero User ID" autocomplete="off">
+          </div>
+          <div class="input-group">
+            <label for="zotero-api-key">API Key</label>
+            <input type="password" id="zotero-api-key" class="input" placeholder="Your Zotero API Key" autocomplete="off">
+            <small class="help-text">Create at <a href="https://www.zotero.org/settings/keys" target="_blank" rel="noopener">zotero.org/settings/keys</a></small>
+          </div>
+          <div class="button-row">
+            <button class="btn btn-primary" id="btn-test-zotero">Test Connection</button>
+            <button class="btn btn-secondary" id="btn-ping-local">Check Local Zotero</button>
+          </div>
+          <div id="zotero-test-result" class="alert" style="display:none;"></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <h2>Google Calendar</h2>
+        </div>
+        <div class="card">
+          <div class="connection-row">
+            <div class="connection-info">
+              <span class="status-dot" id="calendar-status-dot"></span>
+              <span id="calendar-status-text">Not connected</span>
+            </div>
+            <button class="btn btn-primary" id="btn-calendar-auth">Connect Google Calendar</button>
+          </div>
+          <div id="calendar-auth-result" class="alert" style="display:none;"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         Tab: Collections
+         ================================================================ -->
+    <div class="tab-content" id="tab-collections">
+      <section class="section">
+        <div class="section-header">
+          <h2>Zotero Collections</h2>
+          <button class="btn btn-secondary btn-sm" id="btn-fetch-collections">Fetch Collections</button>
+        </div>
+        <div class="card">
+          <div id="collections-list" class="collections-list">
+            <div class="empty-state">Connect Zotero first, then fetch collections</div>
+          </div>
+          <div class="button-row" id="collections-actions" style="display:none;">
+            <button class="btn btn-primary" id="btn-save-collections">Save Selection &amp; Fetch Papers</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         Tab: Preferences
+         ================================================================ -->
+    <div class="tab-content" id="tab-preferences">
+      <section class="section">
+        <div class="section-header">
+          <h2>Reading Preferences</h2>
+        </div>
+        <div class="card">
+          <div class="input-group">
+            <label>Reading Days</label>
+            <div class="checkbox-group" id="reading-days">
+              <label class="day-checkbox"><input type="checkbox" value="0"><span>Sun</span></label>
+              <label class="day-checkbox"><input type="checkbox" value="1" checked><span>Mon</span></label>
+              <label class="day-checkbox"><input type="checkbox" value="2" checked><span>Tue</span></label>
+              <label class="day-checkbox"><input type="checkbox" value="3" checked><span>Wed</span></label>
+              <label class="day-checkbox"><input type="checkbox" value="4" checked><span>Thu</span></label>
+              <label class="day-checkbox"><input type="checkbox" value="5" checked><span>Fri</span></label>
+              <label class="day-checkbox"><input type="checkbox" value="6"><span>Sat</span></label>
+            </div>
+          </div>
+          <div class="input-row">
+            <div class="input-group">
+              <label for="pref-start-time">Start Time</label>
+              <input type="time" id="pref-start-time" class="input" value="14:00">
+            </div>
+            <div class="input-group">
+              <label for="pref-end-time">End Time</label>
+              <input type="time" id="pref-end-time" class="input" value="18:00">
+            </div>
+          </div>
+          <div class="input-row">
+            <div class="input-group">
+              <label for="pref-duration">Block Duration (minutes)</label>
+              <input type="number" id="pref-duration" class="input" value="45" min="15" max="180" step="15">
+            </div>
+            <div class="input-group">
+              <label for="pref-papers">Papers per Block</label>
+              <input type="number" id="pref-papers" class="input" value="2" min="1" max="10">
+            </div>
+          </div>
+          <div class="input-row">
+            <div class="input-group">
+              <label for="pref-mode">Reading Mode</label>
+              <select id="pref-mode" class="input">
+                <option value="skim">Skim — quick scan, 15-20 min/paper</option>
+                <option value="standard" selected>Standard — careful read, 30-45 min/paper</option>
+                <option value="deep">Deep — thorough analysis, 60+ min/paper</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="pref-max-blocks">Max Blocks per Week</label>
+              <input type="number" id="pref-max-blocks" class="input" value="3" min="1" max="7">
+            </div>
+          </div>
+          <div class="button-row">
+            <button class="btn btn-primary" id="btn-save-prefs">Save Preferences</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         Tab: Reading Queue
+         ================================================================ -->
+    <div class="tab-content" id="tab-queue">
+      <section class="section">
+        <div class="section-header">
+          <h2>Reading Queue</h2>
+          <div class="header-actions">
+            <input type="text" id="queue-search" class="input input-sm" placeholder="Search papers…">
+            <select id="queue-filter" class="input input-sm">
+              <option value="all">All</option>
+              <option value="unread">Unread</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="read">Read</option>
+              <option value="skimmed">Skimmed</option>
+              <option value="postponed">Postponed</option>
+              <option value="important">Important</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" id="btn-sync-queue">Sync from Zotero</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-container">
+            <table id="queue-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Authors</th>
+                  <th>Year</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="queue-tbody">
+              </tbody>
+            </table>
+          </div>
+          <div id="queue-empty" class="empty-state" style="display:none;">
+            <p>No papers in queue</p>
+            <p class="text-secondary">Select collections and sync from Zotero</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         Tab: Calendar Plan
+         ================================================================ -->
+    <div class="tab-content" id="tab-calendar">
+      <section class="section">
+        <div class="section-header">
+          <h2>Calendar Plan</h2>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-generate-schedule">Generate Reading Blocks</button>
+            <button class="btn btn-danger btn-sm" id="btn-clear-schedule">Clear Schedule</button>
+          </div>
+        </div>
+        <div class="card" id="schedule-preview">
+          <div id="blocks-list">
+            <div class="empty-state">
+              <p>No reading blocks generated</p>
+              <p class="text-secondary">Set your preferences and generate blocks</p>
+            </div>
+          </div>
+        </div>
+        <div class="button-row" id="calendar-actions" style="display:none;">
+          <button class="btn btn-primary" id="btn-create-events">Create Google Calendar Events</button>
+          <button class="btn btn-danger btn-sm" id="btn-delete-events">Delete Calendar Events</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         Tab: Privacy
+         ================================================================ -->
+    <div class="tab-content" id="tab-privacy">
+      <section class="section">
+        <div class="section-header">
+          <h2>Privacy &amp; Data</h2>
+        </div>
+        <div class="card privacy-section">
+          <h3>🔒 Your data stays local</h3>
+          <ul>
+            <li>All literature data is stored locally in your browser using Chrome's storage API.</li>
+            <li>Your Zotero API key is stored in chrome.storage.local and never sent to any third party.</li>
+            <li>The extension only communicates with two services: <strong>Zotero API</strong> (api.zotero.org) and <strong>Google Calendar API</strong> (googleapis.com).</li>
+            <li>No analytics, no tracking, no external backend, no user accounts.</li>
+            <li>Google Calendar access is handled through Chrome's built-in OAuth — your token is managed by Chrome itself.</li>
+            <li>You can revoke Google Calendar access at any time from the Connections tab.</li>
+          </ul>
+          <h3>📋 Data you can clear</h3>
+          <ul>
+            <li>Cached Zotero items — re-sync from Zotero anytime</li>
+            <li>Reading statuses — tracked locally per paper</li>
+            <li>Scheduled blocks — regenerate anytime</li>
+            <li>All data — uninstall the extension to remove everything</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="options.js"></script>
+</body>
+</html>

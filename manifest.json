@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Academic Reading Block",
+  "version": "1.0.0",
+  "description": "Turn your Zotero collections into scheduled academic reading blocks on Google Calendar.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "identity",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://api.zotero.org/*",
+    "https://www.googleapis.com/*",
+    "http://127.0.0.1:23119/*"
+  ],
+  "oauth2": {
+    "client_id": "YOUR_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/calendar.events",
+      "https://www.googleapis.com/auth/userinfo.email"
+    ]
+  },
+  "background": {
+    "service_worker": "src/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    },
+    "default_title": "Academic Reading Block"
+  },
+  "options_page": "src/options.html",
+  "minimum_chrome_version": "110"
+}
